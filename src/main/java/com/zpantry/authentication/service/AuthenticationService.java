@@ -22,9 +22,11 @@ public class AuthenticationService {
     public AuthenticationService(UserRepository users,LegacyPasswordHasher passwords,JwtTokenService tokens,EmailVerificationPort email,ObjectProvider<DevTokenRevocationService> revocations){this.users=users;this.passwords=passwords;this.tokens=tokens;this.email=email;this.revocations=revocations;}
     @Transactional public void register(RegisterRequest r){
         if(users.findByEmailAndDeletedFalse(r.email()).isPresent())throw new IllegalStateException("Email already exists.");
-        String otp=newOtp();
-        email.sendVerification(r.email(),r.fullName(),otp);
-        users.save(UserEntity.register(r.fullName(),r.email(),passwords.hash(r.password()),otp,Instant.now().plus(5,ChronoUnit.MINUTES)));
+        // Email OTP is temporarily disabled: the account is confirmed at sign-up and no mail is sent.
+        // To restore verification, send the OTP and leave the account unconfirmed (previous behaviour).
+        var user=UserEntity.register(r.fullName(),r.email(),passwords.hash(r.password()),null,null);
+        user.confirmEmail(Instant.now());
+        users.save(user);
     }
     @Transactional public boolean verify(VerifyOtpRequest r){var u=users.findByEmailAndDeletedFalse(r.email()).orElse(null);Instant now=Instant.now();if(u==null||u.isEmailConfirmed()||u.getOtpCode()==null||!u.getOtpCode().equals(r.otpCode())||u.getOtpExpiredAt()==null||u.getOtpExpiredAt().isBefore(now))return false;u.confirmEmail(now);return true;}
     @Transactional public void forgotPassword(ForgotPasswordRequest r){
